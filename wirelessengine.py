@@ -483,8 +483,8 @@ _P_PARAM_CHANNEL = re.compile('^.*?DS Parameter set: channel +([0-9]+).*')
 _P_PRIMARY_CHANNEL = re.compile('^.*?primary channel: +([0-9]+).*')
 _P_FREQ = re.compile('^.*?freq:.*?([0-9]+).*')
 _P_SIGNAL = re.compile(r'^.*?signal:.*?([\-0-9]+).*?dBm')
-_P_HT = re.compile('.*?HT20/HT40.*')
-_P_BW = re.compile('.*?\\* channel width:.*?([0-9]+) MHz.*')
+# Skips "0 (20 or 40 MHz)", then the secondary channel tells which of the two it is
+_P_BW = re.compile('.*?\\* channel width: *[1-9].*?([0-9]+) MHz.*')
 _P_SECONDARY = re.compile('^.*?secondary channel offset: *([^ \\t]+).*')
 _P_THIRDFREQ = re.compile('^.*?center freq segment 1: *([^ \\t]+).*')
 _P_STATIONCOUNT = re.compile('.*station count: ([0-9]+)')
@@ -768,7 +768,6 @@ class WirelessEngine(object):
         p_primary_channel = _P_PRIMARY_CHANNEL
         p_freq = _P_FREQ
         p_signal = _P_SIGNAL
-        p_ht = _P_HT
         p_bw = _P_BW
         p_secondary = _P_SECONDARY
         p_thirdfreq = _P_THIRDFREQ
@@ -900,13 +899,6 @@ class WirelessEngine(object):
                 curNetwork.strongestsignal = curNetwork.signal
                 continue #Found the item
                 
-            fieldValue = WirelessEngine.getFieldValue(p_ht, curLine)
-                
-            if (len(fieldValue) > 0):
-                if (curNetwork.bandwidth == 20):
-                    curNetwork.bandwidth = 40
-                continue #Found the item
-                
             fieldValue = WirelessEngine.getFieldValue(p_bw, curLine)
                 
             if (len(fieldValue) > 0):
@@ -922,6 +914,11 @@ class WirelessEngine(object):
                 elif (fieldValue == 'below'):
                     curNetwork.secondaryChannel = curNetwork.channel - 4
                 # else it'll say 'no secondary'
+                
+                # HT20/HT40 in the capabilities only means that 40 MHz is supported.
+                # It is in use if there is a secondary channel.
+                if (curNetwork.secondaryChannel > 0 and curNetwork.bandwidth == 20):
+                    curNetwork.bandwidth = 40
                     
                 continue #Found the item
                 
